@@ -121,13 +121,54 @@ exit /b %ERRORLEVEL%
                 }
             }
         }
+
+        stage('Forecast Planning: build and tests') {
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Running Forecast Planning clean verify, including tests and JaCoCo report.'
+                bat '''@echo off
+call mvn -B -ntp -f services/forecast-planning-service/pom.xml clean verify
+exit /b %ERRORLEVEL%
+'''
+            }
+        }
+
+        stage('Forecast Planning: SonarQube analysis') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Analyzing Forecast Planning with its dedicated SonarQube project.'
+                withSonarQubeEnv('SonarQube') {
+                    bat '''@echo off
+call mvn -B -ntp -f services/forecast-planning-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-forecast-planning -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+exit /b %ERRORLEVEL%
+'''
+                }
+            }
+        }
+
+        stage('Forecast Planning: Quality Gate') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Waiting for the Forecast Planning SonarQube Quality Gate.'
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
     }
 
     post {
         always {
-            echo 'Publishing Farm Harvest and Data Feature Surefire test results.'
+            echo 'Publishing Farm Harvest, Data Feature and Forecast Planning Surefire test results.'
             junit testResults: 'services/farm-harvest-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
             junit testResults: 'services/data-feature-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+            junit testResults: 'services/forecast-planning-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
         }
     }
 

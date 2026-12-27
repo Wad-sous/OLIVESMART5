@@ -89,3 +89,4 @@ exit /b %ERRORLEVEL%
         }
     }
 }
+// changing jenkinsfile to test the new pipeline syntax

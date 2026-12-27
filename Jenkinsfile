@@ -1,0 +1,91 @@
+pipeline {
+    agent any
+
+    options {
+        // Bound the whole job so a hung build or external service cannot run forever.
+        timeout(time: 45, unit: 'MINUTES')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Checking out the revision selected by Jenkins SCM.'
+                checkout scm
+            }
+        }
+
+        stage('Verify Java and Maven') {
+            options {
+                timeout(time: 2, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Checking that Java 21 and Maven are available on this Windows agent.'
+                bat '''@echo off
+where java >nul 2>nul
+if errorlevel 1 (
+    echo ERROR: Java was not found on PATH. Configure the Jenkins agent with Java 21.
+    exit /b 1
+)
+where mvn >nul 2>nul
+if errorlevel 1 (
+    echo ERROR: Maven was not found on PATH. Configure the Jenkins agent with Maven 3.10.3.
+    exit /b 1
+)
+echo --- Java version ---
+java -version
+if errorlevel 1 exit /b 1
+echo --- Maven version ---
+mvn -version
+if errorlevel 1 exit /b 1
+'''
+            }
+        }
+
+        stage('Farm Harvest: build and tests') {
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Running Farm Harvest clean verify. No Docker services are started.'
+                bat '''@echo off
+call mvn -B -ntp -f services/farm-harvest-service/pom.xml clean verify
+exit /b %ERRORLEVEL%
+'''
+            }
+        }
+
+        stage('Farm Harvest: SonarQube analysis') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Analyzing only the Farm Harvest service with the configured SonarQube installation.'
+                withSonarQubeEnv('SonarQube') {
+                    bat '''@echo off
+call mvn -B -ntp -f services/farm-harvest-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-farm-harvest -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports
+exit /b %ERRORLEVEL%
+'''
+                }
+            }
+        }
+
+        stage('Farm Harvest: Quality Gate') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Waiting for SonarQube to evaluate the Farm Harvest analysis.'
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            echo 'Publishing Farm Harvest Surefire test results, including results from failed builds.'
+            junit testResults: 'services/farm-harvest-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: false
+        }
+    }
+}

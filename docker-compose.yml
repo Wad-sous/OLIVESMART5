@@ -108,6 +108,9 @@ services:
       timeout: 5s
       retries: 10
       start_period: 25s
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     networks:
       - olivesmart_net
 

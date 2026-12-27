@@ -80,13 +80,56 @@ exit /b %ERRORLEVEL%
                 }
             }
         }
+
+
+        stage('Data Feature: build and tests') {
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Running Data Feature clean verify, including its dataset-based tests and JaCoCo report.'
+                bat '''@echo off
+call mvn -B -ntp -f services/data-feature-service/pom.xml clean verify
+exit /b %ERRORLEVEL%
+'''
+            }
+        }
+
+        stage('Data Feature: SonarQube analysis') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Analyzing Data Feature with its dedicated SonarQube project.'
+                withSonarQubeEnv('SonarQube') {
+                    bat '''@echo off
+call mvn -B -ntp -f services/data-feature-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-data-feature -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+exit /b %ERRORLEVEL%
+'''
+                }
+            }
+        }
+
+        stage('Data Feature: Quality Gate') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Waiting for the Data Feature SonarQube Quality Gate.'
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
     }
 
     post {
         always {
-            echo 'Publishing Farm Harvest Surefire test results, including results from failed builds.'
-            junit testResults: 'services/farm-harvest-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: false
+            echo 'Publishing Farm Harvest and Data Feature Surefire test results.'
+            junit testResults: 'services/farm-harvest-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+            junit testResults: 'services/data-feature-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
         }
     }
+
 }
 // changing jenkinsfile to test the new pipeline syntax

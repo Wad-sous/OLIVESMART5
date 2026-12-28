@@ -197,6 +197,7 @@ Les valeurs locales par défaut sont disponibles dans `.env.example`.
 - `GET|POST /api/parcels`
 - `GET|POST /api/harvests`
 - `GET /actuator/health`
+- `GET /actuator/prometheus`
 
 ### Data / Feature
 
@@ -207,10 +208,12 @@ Les valeurs locales par défaut sont disponibles dans `.env.example`.
 - `GET /api/data/training-dataset`
 - `POST|GET /api/feature-sets`
 - `GET /actuator/health`
+- `GET /actuator/prometheus`
 
 ### ML Worker
 
 - `GET /health`
+- `GET /metrics`
 - `POST /ml/train`
 - `GET /ml/metrics`
 
@@ -221,6 +224,13 @@ Les valeurs locales par défaut sont disponibles dans `.env.example`.
 - `GET /api/plans/{campaignYear}`
 - `GET /api/notifications`
 - `GET /actuator/health`
+- `GET /actuator/prometheus`
+
+## Observabilité et test de charge
+
+Prometheus collecte les métriques des trois services Spring Boot sur `/actuator/prometheus` et du worker sur `/metrics`. Grafana est publié sur `http://localhost:3001`, Prometheus sur `http://localhost:9090`. Le tableau de bord « OliveSmart - Vue d'ensemble » est provisionné automatiquement.
+
+Le plan `tests/load/olivesmart.jmx` utilise les paramètres JMeter `baseUrl`, `port` (18081 par défaut), `username`, `password`, `threads` et `loops`. Fournir les identifiants depuis un fichier de propriétés local non versionné ou par paramètres au lancement ; ne pas les inscrire dans le plan ni dans Git.
 
 ## Cycle P1 → P2 → P3
 

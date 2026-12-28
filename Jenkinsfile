@@ -202,6 +202,29 @@ if errorlevel 1 exit /b 1
                 }
             }
         }
+
+        stage('Frontend: install, test and build') {
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Installing frontend dependencies, running Vitest tests and building Next.js.'
+                dir('frontend') {
+                    bat '''@echo off
+call npm.cmd ci --no-audit --no-fund
+if errorlevel 1 exit /b 1
+
+if not exist test-results mkdir test-results
+
+call npm.cmd test -- --reporter=junit --outputFile=test-results/vitest-results.xml
+if errorlevel 1 exit /b 1
+
+call npm.cmd run build
+if errorlevel 1 exit /b 1
+'''
+                }
+            }
+        }
     }
 
     post {
@@ -211,6 +234,7 @@ if errorlevel 1 exit /b 1
             junit testResults: 'services/data-feature-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
             junit testResults: 'services/forecast-planning-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
             junit testResults: 'services/yield-ml-worker/test-results/pytest-results.xml', allowEmptyResults: true
+            junit testResults: 'frontend/test-results/vitest-results.xml', allowEmptyResults: true
         }
     }
 

@@ -240,7 +240,7 @@ if errorlevel 1 exit /b 1
                             bat """
 "${scannerHome}\\bin\\sonar-scanner.bat" ^
 -Dsonar.projectKey=olivesmart-frontend ^
--Dsonar.projectName=OliveSmart Frontend ^
+-Dsonar.projectName=olivesmart-frontend ^
 -Dsonar.sources=src ^
 -Dsonar.tests=src/__tests__ ^
 -Dsonar.test.inclusions=src/__tests__/**/*.test.ts ^

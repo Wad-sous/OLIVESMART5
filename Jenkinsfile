@@ -41,6 +41,24 @@ if errorlevel 1 exit /b 1
             }
         }
 
+        stage('Verify Python') {
+            options {
+                timeout(time: 2, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Checking that Python 3.11 is available on the Jenkins Windows agent.'
+                bat '''@echo off
+where python
+if errorlevel 1 (
+    echo ERROR: Python was not found on PATH.
+    exit /b 1
+)
+python -c "import sys; print(sys.version); assert sys.version_info[:2] == (3, 11), 'Python 3.11 is required'"
+if errorlevel 1 exit /b 1
+'''
+            }
+        }
+
         stage('Farm Harvest: build and tests') {
             options {
                 timeout(time: 30, unit: 'MINUTES')
@@ -161,6 +179,29 @@ exit /b %ERRORLEVEL%
                 }
             }
         }
+
+        stage('Yield ML Worker: build and tests') {
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Installing Python dependencies and running Yield ML Worker tests.'
+                dir('services/yield-ml-worker') {
+                    bat '''@echo off
+python -m venv .venv
+if errorlevel 1 exit /b 1
+
+call .venv\\Scripts\\python.exe -m pip install --disable-pip-version-check -r requirements.txt
+if errorlevel 1 exit /b 1
+
+if not exist test-results mkdir test-results
+
+call .venv\\Scripts\\python.exe -m pytest -v --junitxml=test-results\\pytest-results.xml tests
+if errorlevel 1 exit /b 1
+'''
+                }
+            }
+        }
     }
 
     post {
@@ -169,6 +210,7 @@ exit /b %ERRORLEVEL%
             junit testResults: 'services/farm-harvest-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
             junit testResults: 'services/data-feature-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
             junit testResults: 'services/forecast-planning-service/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+            junit testResults: 'services/yield-ml-worker/test-results/pytest-results.xml', allowEmptyResults: true
         }
     }
 

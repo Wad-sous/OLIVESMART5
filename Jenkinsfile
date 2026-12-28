@@ -196,7 +196,7 @@ if errorlevel 1 exit /b 1
 
 if not exist test-results mkdir test-results
 
-call .venv\Scripts\python.exe -m pytest -v --cov=app --cov-report=xml:coverage.xml --junitxml=test-results\pytest-results.xml tests
+call .venv\\Scripts\\python.exe -m pytest -v --cov=app --cov-report=xml:coverage.xml --junitxml=test-results\\pytest-results.xml tests
 if errorlevel 1 exit /b 1
 '''
                 }

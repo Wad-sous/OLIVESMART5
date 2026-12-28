@@ -196,9 +196,47 @@ if errorlevel 1 exit /b 1
 
 if not exist test-results mkdir test-results
 
-call .venv\\Scripts\\python.exe -m pytest -v --junitxml=test-results\\pytest-results.xml tests
+call .venv\Scripts\python.exe -m pytest -v --cov=app --cov-report=xml:coverage.xml --junitxml=test-results\pytest-results.xml tests
 if errorlevel 1 exit /b 1
 '''
+                }
+            }
+        }
+
+        stage('Yield ML Worker: SonarQube analysis') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Analyzing Python ML Worker with SonarQube.'
+                script {
+                    def scannerHome = tool 'SonarQube-Server'
+                    withSonarQubeEnv('SonarQube') {
+                        dir('services/yield-ml-worker') {
+                            bat """
+"${scannerHome}\\bin\\sonar-scanner.bat" ^
+-Dsonar.projectKey=olivesmart-yield-ml-worker ^
+-Dsonar.projectName=olivesmart-yield-ml-worker ^
+-Dsonar.sources=app ^
+-Dsonar.tests=tests ^
+-Dsonar.python.version=3.11 ^
+-Dsonar.python.coverage.reportPaths=coverage.xml ^
+-Dsonar.exclusions=**/__pycache__/**,**/.venv/**,**/models/**
+"""
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Yield ML Worker: Quality Gate') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Waiting for the Python ML Worker Quality Gate.'
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
                 }
             }
         }

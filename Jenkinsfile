@@ -207,98 +207,84 @@ if errorlevel 1 exit /b 1
         }
 
 
+        
         // ============================================================
-        // 3. SONARQUBE — SEQUENTIAL ANALYSIS + QUALITY GATES
+        // 3. SONARQUBE — FIVE PARALLEL ANALYSES
         // ============================================================
 
-        stage('Farm Harvest: SonarQube analysis') {
-            options {
-                timeout(time: 10, unit: 'MINUTES')
-            }
-            steps {
-                echo 'Analyzing Farm Harvest with its dedicated SonarQube project.'
+        stage('SonarQube: Parallel Analysis') {
+            failFast false
 
-                withSonarQubeEnv('SonarQube') {
-                    bat '''@echo off
-call mvn -B -ntp -f services/farm-harvest-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-farm-harvest -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-exit /b %ERRORLEVEL%
+            parallel {
+
+                stage('Farm Harvest: SonarQube') {
+                    options {
+                        timeout(time: 15, unit: 'MINUTES')
+                    }
+                    steps {
+                        withCredentials([
+                            string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')
+                        ]) {
+                            withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
+                                bat '''@echo off
+call mvn -B -ntp -f services/farm-harvest-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-farm-harvest -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=target/sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
+if errorlevel 1 exit /b 1
 '''
+                            }
+                        }
+                    }
                 }
-            }
-        }
 
-        stage('Farm Harvest: Quality Gate') {
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
-
-
-        stage('Data Feature: SonarQube analysis') {
-            options {
-                timeout(time: 10, unit: 'MINUTES')
-            }
-            steps {
-                echo 'Analyzing Data Feature with its dedicated SonarQube project.'
-
-                withSonarQubeEnv('SonarQube') {
-                    bat '''@echo off
-call mvn -B -ntp -f services/data-feature-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-data-feature -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-exit /b %ERRORLEVEL%
+                stage('Data Feature: SonarQube') {
+                    options {
+                        timeout(time: 15, unit: 'MINUTES')
+                    }
+                    steps {
+                        withCredentials([
+                            string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')
+                        ]) {
+                            withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
+                                bat '''@echo off
+call mvn -B -ntp -f services/data-feature-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-data-feature -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=target/sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
+if errorlevel 1 exit /b 1
 '''
+                            }
+                        }
+                    }
                 }
-            }
-        }
 
-        stage('Data Feature: Quality Gate') {
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
-
-
-        stage('Forecast Planning: SonarQube analysis') {
-            options {
-                timeout(time: 10, unit: 'MINUTES')
-            }
-            steps {
-                echo 'Analyzing Forecast Planning with its dedicated SonarQube project.'
-
-                withSonarQubeEnv('SonarQube') {
-                    bat '''@echo off
-call mvn -B -ntp -f services/forecast-planning-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-forecast-planning -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-exit /b %ERRORLEVEL%
+                stage('Forecast Planning: SonarQube') {
+                    options {
+                        timeout(time: 15, unit: 'MINUTES')
+                    }
+                    steps {
+                        withCredentials([
+                            string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')
+                        ]) {
+                            withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
+                                bat '''@echo off
+call mvn -B -ntp -f services/forecast-planning-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-forecast-planning -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=target/sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
+if errorlevel 1 exit /b 1
 '''
+                            }
+                        }
+                    }
                 }
-            }
-        }
 
-        stage('Forecast Planning: Quality Gate') {
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
+                stage('Yield ML Worker: SonarQube') {
+                    options {
+                        timeout(time: 15, unit: 'MINUTES')
+                    }
+                    steps {
+                        script {
+                            def scannerHome = tool 'SonarQube-Server'
 
-
-        stage('Yield ML Worker: SonarQube analysis') {
-            options {
-                timeout(time: 10, unit: 'MINUTES')
-            }
-            steps {
-                echo 'Analyzing Python ML Worker with SonarQube.'
-
-                script {
-                    def scannerHome = tool 'SonarQube-Server'
-
-                    withSonarQubeEnv('SonarQube') {
-                        dir('services/yield-ml-worker') {
-                            bat """
+                            withCredentials([
+                                string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')
+                            ]) {
+                                withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
+                                    dir('services/yield-ml-worker') {
+                                        bat """
 "${scannerHome}\\bin\\sonar-scanner.bat" ^
 -Dsonar.projectKey=olivesmart-yield-ml-worker ^
 -Dsonar.projectName=olivesmart-yield-ml-worker ^
@@ -306,36 +292,33 @@ exit /b %ERRORLEVEL%
 -Dsonar.tests=tests ^
 -Dsonar.python.version=3.11 ^
 -Dsonar.python.coverage.reportPaths=coverage.xml ^
--Dsonar.exclusions=**/__pycache__/**,**/.venv/**,**/models/**
+-Dsonar.exclusions=**/__pycache__/**,**/.venv/**,**/models/** ^
+-Dsonar.scanner.metadataFilePath=sonar-report-task.txt ^
+-Dsonar.host.url=%SONAR_HOST_URL% ^
+-Dsonar.token=%SONAR_TOKEN%
+if errorlevel 1 exit /b 1
 """
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        stage('Yield ML Worker: Quality Gate') {
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
+                stage('Frontend: SonarQube') {
+                    options {
+                        timeout(time: 15, unit: 'MINUTES')
+                    }
+                    steps {
+                        script {
+                            def scannerHome = tool 'SonarQube-Server'
 
-
-        stage('Frontend: SonarQube analysis') {
-            options {
-                timeout(time: 10, unit: 'MINUTES')
-            }
-            steps {
-                echo 'Analyzing frontend TypeScript and JavaScript with SonarQube.'
-
-                script {
-                    def scannerHome = tool 'SonarQube-Server'
-
-                    withSonarQubeEnv('SonarQube') {
-                        dir('frontend') {
-                            bat """
+                            withCredentials([
+                                string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')
+                            ]) {
+                                withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
+                                    dir('frontend') {
+                                        bat """
 "${scannerHome}\\bin\\sonar-scanner.bat" ^
 -Dsonar.projectKey=olivesmart-frontend ^
 -Dsonar.projectName=olivesmart-frontend ^
@@ -343,21 +326,157 @@ exit /b %ERRORLEVEL%
 -Dsonar.tests=src/__tests__ ^
 -Dsonar.test.inclusions=src/__tests__/**/*.test.ts ^
 -Dsonar.exclusions=src/__tests__/**,**/node_modules/**,**/.next/**,**/coverage/**,**/test-results/** ^
--Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+-Dsonar.javascript.lcov.reportPaths=coverage/lcov.info ^
+-Dsonar.scanner.metadataFilePath=sonar-report-task.txt ^
+-Dsonar.host.url=%SONAR_HOST_URL% ^
+-Dsonar.token=%SONAR_TOKEN%
+if errorlevel 1 exit /b 1
 """
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        stage('Frontend: Quality Gate') {
+
+        // ============================================================
+        // 4. SONARQUBE — VERIFY ALL FIVE QUALITY GATES
+        // ============================================================
+
+        stage('SonarQube: Verify All Quality Gates') {
+            options {
+                timeout(time: 15, unit: 'MINUTES')
+            }
+
             steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
+                withCredentials([
+                    string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')
+                ]) {
+                    powershell '''
+$ErrorActionPreference = "Stop"
+
+$reportFiles = @(
+    "services/farm-harvest-service/target/sonar-report-task.txt",
+    "services/data-feature-service/target/sonar-report-task.txt",
+    "services/forecast-planning-service/target/sonar-report-task.txt",
+    "services/yield-ml-worker/sonar-report-task.txt",
+    "frontend/sonar-report-task.txt"
+)
+
+$headers = @{
+    Authorization = "Basic " + [Convert]::ToBase64String(
+        [Text.Encoding]::ASCII.GetBytes(($env:SONAR_TOKEN + ":"))
+    )
+}
+
+$tasks = @()
+
+# Read the individual task ID produced by each scanner.
+foreach ($file in $reportFiles) {
+    if (-not (Test-Path $file)) {
+        throw "SonarQube task report not found: $file"
+    }
+
+    $properties = @{}
+
+    Get-Content $file | ForEach-Object {
+        if ($_ -match "=") {
+            $parts = $_ -split "=", 2
+            $properties[$parts[0]] = $parts[1]
+        }
+    }
+
+    if (-not $properties["ceTaskId"] -or -not $properties["serverUrl"]) {
+        throw "Invalid SonarQube task report: $file"
+    }
+
+    $tasks += [PSCustomObject]@{
+        Name       = $file
+        TaskId     = $properties["ceTaskId"]
+        ServerUrl  = $properties["serverUrl"].TrimEnd("/")
+        Status     = "PENDING"
+        AnalysisId = $null
+    }
+
+    Write-Host "Registered SonarQube task: $($properties['ceTaskId'])"
+}
+
+# Poll all five Compute Engine tasks together.
+$elapsed = 0
+$maxWaitSeconds = 600
+
+while (($tasks | Where-Object { $_.Status -eq "PENDING" }).Count -gt 0) {
+
+    if ($elapsed -ge $maxWaitSeconds) {
+        throw "Timed out waiting for SonarQube analyses to finish."
+    }
+
+    foreach ($task in $tasks) {
+        if ($task.Status -ne "PENDING") {
+            continue
+        }
+
+        $uri = "$($task.ServerUrl)/api/ce/task?id=$($task.TaskId)"
+
+        $response = Invoke-RestMethod `
+            -Uri $uri `
+            -Headers $headers `
+            -Method Get
+
+        $status = $response.task.status
+
+        if ($status -eq "SUCCESS") {
+            $task.Status = "SUCCESS"
+            $task.AnalysisId = $response.task.analysisId
+            Write-Host "Analysis completed: $($task.Name)"
+        }
+        elseif ($status -eq "FAILED" -or $status -eq "CANCELED") {
+            throw "SonarQube analysis failed: $($task.Name) — $status"
+        }
+    }
+
+    if (($tasks | Where-Object { $_.Status -eq "PENDING" }).Count -gt 0) {
+        Start-Sleep -Seconds 5
+        $elapsed += 5
+    }
+}
+
+# Check the Quality Gate of each completed analysis.
+$gateFailed = $false
+
+foreach ($task in $tasks) {
+    $uri = "$($task.ServerUrl)/api/qualitygates/project_status?analysisId=$($task.AnalysisId)"
+
+    $response = Invoke-RestMethod `
+        -Uri $uri `
+        -Headers $headers `
+        -Method Get
+
+    $gateStatus = $response.projectStatus.status
+
+    Write-Host "----------------------------------------"
+    Write-Host "Project task: $($task.Name)"
+    Write-Host "Quality Gate: $gateStatus"
+
+    if ($gateStatus -ne "OK") {
+        $gateFailed = $true
+        Write-Host "FAILED: Quality Gate did not pass."
+    }
+}
+
+if ($gateFailed) {
+    throw "At least one SonarQube Quality Gate failed."
+}
+
+Write-Host "All five SonarQube Quality Gates passed."
+'''
                 }
             }
         }
+
 
 
         // ============================================================

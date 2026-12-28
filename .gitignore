@@ -28,3 +28,7 @@ data/raw/*.csv
 .DS_Store
 Thumbs.db
 *.log
+
+# Test coverage
+coverage/
+frontend/coverage/

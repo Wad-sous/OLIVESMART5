@@ -216,7 +216,7 @@ if errorlevel 1 exit /b 1
 
 if not exist test-results mkdir test-results
 
-call npm.cmd test -- --reporter=junit --outputFile=test-results/vitest-results.xml
+call npm.cmd test -- --coverage --reporter=junit --outputFile=test-results/vitest-results.xml
 if errorlevel 1 exit /b 1
 
 call npm.cmd run build
@@ -225,6 +225,46 @@ if errorlevel 1 exit /b 1
                 }
             }
         }
+
+
+        stage('Frontend: SonarQube analysis') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Analyzing frontend TypeScript and JavaScript with SonarQube.'
+                script {
+                    def scannerHome = tool 'SonarQube-Server'
+                    withSonarQubeEnv('SonarQube') {
+                        dir('frontend') {
+                            bat """
+"${scannerHome}\\bin\\sonar-scanner.bat" ^
+-Dsonar.projectKey=olivesmart-frontend ^
+-Dsonar.projectName=OliveSmart Frontend ^
+-Dsonar.sources=src ^
+-Dsonar.tests=src/__tests__ ^
+-Dsonar.test.inclusions=src/__tests__/**/*.test.ts ^
+-Dsonar.exclusions=src/__tests__/**,**/node_modules/**,**/.next/**,**/coverage/**,**/test-results/** ^
+-Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+"""
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Frontend: Quality Gate') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                echo 'Waiting for the frontend SonarQube Quality Gate.'
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
     }
 
     post {

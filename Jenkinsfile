@@ -12,7 +12,7 @@ pipeline {
     parameters {
         booleanParam(
             name: 'RUN_DOCKER_INTEGRATION',
-            defaultValue: false,
+            defaultValue: true,
             description: 'Start the complete Docker Compose stack and run HTTP smoke tests.'
         )
     }
@@ -369,22 +369,16 @@ exit /b %ERRORLEVEL%
                 timeout(time: 30, unit: 'MINUTES')
             }
             steps {
-                echo 'Validating the Docker Compose configuration and building all service images.'
+                echo 'Validating Compose and building all application images.'
 
                 bat '''@echo off
 
-docker compose config -q
-if errorlevel 1 (
-    echo ERROR: Docker Compose configuration is invalid.
-    exit /b 1
-)
+        docker compose -p olivesmart-ci-%BUILD_NUMBER% config -q
+        if errorlevel 1 exit /b 1
 
-docker compose build --parallel
-if errorlevel 1 (
-    echo ERROR: One or more Docker images failed to build.
-    exit /b 1
-)
-'''
+        docker compose -p olivesmart-ci-%BUILD_NUMBER% build --parallel
+        if errorlevel 1 exit /b 1
+        '''
             }
         }
 

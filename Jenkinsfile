@@ -227,7 +227,7 @@ if errorlevel 1 exit /b 1
                         ]) {
                             withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
                                 bat '''@echo off
-call mvn -B -ntp -f services/farm-harvest-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-farm-harvest -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=%WORKSPACE%\services\farm-harvest-service\target\sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
+call mvn -B -ntp -f services/farm-harvest-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-farm-harvest -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=%WORKSPACE%/services/farm-harvest-service/target/sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
 if errorlevel 1 exit /b 1
 '''
                             }
@@ -245,7 +245,7 @@ if errorlevel 1 exit /b 1
                         ]) {
                             withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
                                 bat '''@echo off
-call mvn -B -ntp -f services/data-feature-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-data-feature -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=%WORKSPACE%\services\data-feature-service\target\sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
+call mvn -B -ntp -f services/data-feature-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-data-feature -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=%WORKSPACE%/services/data-feature-service/target/sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
 if errorlevel 1 exit /b 1
 '''
                             }
@@ -263,7 +263,7 @@ if errorlevel 1 exit /b 1
                         ]) {
                             withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
                                 bat '''@echo off
-call mvn -B -ntp -f services/forecast-planning-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-forecast-planning -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=%WORKSPACE%\services\forecast-planning-service\target\sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
+call mvn -B -ntp -f services/forecast-planning-service/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.projectKey=olivesmart-forecast-planning -Dsonar.sources=src/main/java -Dsonar.tests=src/test/java -Dsonar.java.binaries=target/classes -Dsonar.junit.reportPaths=target/surefire-reports -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml -Dsonar.scanner.metadataFilePath=%WORKSPACE%/services/forecast-planning-service/target/sonar-report-task.txt -Dsonar.host.url=%SONAR_HOST_URL% -Dsonar.token=%SONAR_TOKEN%
 if errorlevel 1 exit /b 1
 '''
                             }
@@ -285,7 +285,7 @@ if errorlevel 1 exit /b 1
                                 withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
                                     dir('services/yield-ml-worker') {
                                         bat """
-"${scannerHome}\\bin\\sonar-scanner.bat" ^
+"${scannerHome}/bin/sonar-scanner.bat" ^
 -Dsonar.projectKey=olivesmart-yield-ml-worker ^
 -Dsonar.projectName=olivesmart-yield-ml-worker ^
 -Dsonar.sources=app ^
@@ -293,7 +293,7 @@ if errorlevel 1 exit /b 1
 -Dsonar.python.version=3.11 ^
 -Dsonar.python.coverage.reportPaths=coverage.xml ^
 -Dsonar.exclusions=**/__pycache__/**,**/.venv/**,**/models/** ^
--Dsonar.scanner.metadataFilePath=%WORKSPACE%\services\yield-ml-worker\sonar-report-task.txt ^
+-Dsonar.scanner.metadataFilePath=%WORKSPACE%/services/yield-ml-worker/sonar-report-task.txt ^
 -Dsonar.host.url=%SONAR_HOST_URL% ^
 -Dsonar.token=%SONAR_TOKEN%
 if errorlevel 1 exit /b 1
@@ -319,7 +319,7 @@ if errorlevel 1 exit /b 1
                                 withEnv(['SONAR_HOST_URL=http://localhost:9000']) {
                                     dir('frontend') {
                                         bat """
-"${scannerHome}\\bin\\sonar-scanner.bat" ^
+"${scannerHome}/bin/sonar-scanner.bat" ^
 -Dsonar.projectKey=olivesmart-frontend ^
 -Dsonar.projectName=olivesmart-frontend ^
 -Dsonar.sources=src ^
@@ -327,7 +327,7 @@ if errorlevel 1 exit /b 1
 -Dsonar.test.inclusions=src/__tests__/**/*.test.ts ^
 -Dsonar.exclusions=src/__tests__/**,**/node_modules/**,**/.next/**,**/coverage/**,**/test-results/** ^
 -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info ^
--Dsonar.scanner.metadataFilePath=%WORKSPACE%\frontend\sonar-report-task.txt ^
+-Dsonar.scanner.metadataFilePath=%WORKSPACE%/frontend/sonar-report-task.txt ^
 -Dsonar.host.url=%SONAR_HOST_URL% ^
 -Dsonar.token=%SONAR_TOKEN%
 if errorlevel 1 exit /b 1

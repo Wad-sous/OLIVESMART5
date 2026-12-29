@@ -510,7 +510,7 @@ The monitoring setup is intended to collect and visualize application metrics.
 
 Prometheus collects metrics exposed by the application services.
 
-<img width="1372" height="717" alt="ArchitectureMicro drawio" src="https://github.com/user-attachments/assets/8005a12b-3e0b-41dd-9e59-7369d0fae81f" />
+<img width="1600" height="714" alt="prometheus" src="https://github.com/user-attachments/assets/7d93f85c-4002-498c-84a5-dd60d7276350" />
 
 The documented metrics endpoints are:
 

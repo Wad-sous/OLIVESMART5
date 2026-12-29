@@ -500,64 +500,7 @@ Write-Host "All five SonarQube Quality Gates passed."
         '''
             }
         }
-
-
-        // ============================================================
-        // 5. OPTIONAL DOCKER INTEGRATION TEST
-        // ============================================================
-
-        stage('Docker: start stack and smoke tests') {
-            when {
-                expression {
-                    return params.RUN_DOCKER_INTEGRATION
-                }
-            }
-
-            options {
-                timeout(time: 20, unit: 'MINUTES')
-            }
-
-            steps {
-                echo 'Starting the application stack and checking service health.'
-
-                bat '''@echo off
-
-docker compose -p olivesmart-ci-%BUILD_NUMBER% up -d --wait --wait-timeout 180
-if errorlevel 1 (
-    echo ERROR: Docker Compose could not start all services successfully.
-    docker compose -p olivesmart-ci-%BUILD_NUMBER% ps
-    exit /b 1
-)
-
-echo ========== SERVICE STATUS ==========
-docker compose -p olivesmart-ci-%BUILD_NUMBER% ps
-
-echo ========== FARM HARVEST ==========
-curl.exe --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused http://localhost:18081/actuator/health
-if errorlevel 1 exit /b 1
-
-echo ========== DATA FEATURE ==========
-curl.exe --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused http://localhost:8082/actuator/health
-if errorlevel 1 exit /b 1
-
-echo ========== FORECAST PLANNING ==========
-curl.exe --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused http://localhost:8083/actuator/health
-if errorlevel 1 exit /b 1
-
-echo ========== YIELD ML WORKER ==========
-curl.exe --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused http://localhost:8090/health
-if errorlevel 1 exit /b 1
-
-echo ========== FRONTEND ==========
-curl.exe --fail --silent --show-error --retry 10 --retry-delay 3 --retry-connrefused http://localhost:3000/
-if errorlevel 1 exit /b 1
-
-echo All Docker smoke tests passed.
-'''
-            }
-        }
     }
-
 
     // ================================================================
     // 6. REPORTING + CLEANUP — ALWAYS

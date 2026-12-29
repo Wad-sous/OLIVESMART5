@@ -1,14 +1,13 @@
 services:
   postgres:
     image: postgis/postgis:16-3.4
-    # container_name: olivesmart-postgres
+    container_name: olivesmart-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-olivesmart}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-olivesmart_dev}
       POSTGRES_DB: postgres
     ports:
-      # - "${POSTGRES_PORT:-5432}:5432"
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
@@ -23,7 +22,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.13-management
-    # container_name: olivesmart-rabbitmq
+    container_name: olivesmart-rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-olivesmart}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-olivesmart_mq}
@@ -44,7 +43,7 @@ services:
   farm-harvest-service:
     build:
       context: ./services/farm-harvest-service
-    # container_name: olivesmart-farm-harvest
+    container_name: olivesmart-farm-harvest
     environment:
       SERVER_PORT: 8081
       DB_URL: jdbc:postgresql://postgres:5432/farm_harvest_db
@@ -78,7 +77,7 @@ services:
   data-feature-service:
     build:
       context: ./services/data-feature-service
-    # container_name: olivesmart-data-feature
+    container_name: olivesmart-data-feature
     environment:
       SERVER_PORT: 8082
       DB_URL: jdbc:postgresql://postgres:5432/data_feature_db
@@ -118,7 +117,7 @@ services:
   yield-ml-worker:
     build:
       context: ./services/yield-ml-worker
-    # container_name: olivesmart-ml-worker
+    container_name: olivesmart-ml-worker
     environment:
       JWT_PUBLIC_KEY_PATH: /run/keys/public.pem
       DATA_FEATURE_URL: ${DATA_FEATURE_URL:-http://data-feature-service:8082/api/data/training-dataset}
@@ -152,7 +151,7 @@ services:
   forecast-planning-service:
     build:
       context: ./services/forecast-planning-service
-    # container_name: olivesmart-forecast-planning
+    container_name: olivesmart-forecast-planning
     environment:
       SERVER_PORT: 8083
       DB_URL: jdbc:postgresql://postgres:5432/forecast_planning_db
@@ -198,7 +197,7 @@ services:
         NEXT_PUBLIC_DATA_FEATURE_URL: http://localhost:8082
         NEXT_PUBLIC_FORECAST_PLANNING_URL: http://localhost:8083
         NEXT_PUBLIC_ML_WORKER_URL: http://localhost:8090
-    # container_name: olivesmart-frontend
+    container_name: olivesmart-frontend
     ports:
       - "3000:3000"
     depends_on:

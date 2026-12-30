@@ -339,7 +339,6 @@ Farmers can submit harvest declarations, while agronomists can review, validate 
 
 <img width="1290" height="754" alt="image" src="https://github.com/user-attachments/assets/e364bf87-dd55-4e91-86c5-0aceb8fb196e" />
 
-
 ### P2 – Data Processing and Yield Forecasting
 
 **Model Training**

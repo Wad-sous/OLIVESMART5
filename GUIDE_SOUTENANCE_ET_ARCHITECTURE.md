@@ -306,7 +306,100 @@ Voici **l'ordre exact des rôles et des actions** à suivre sur `http://localhos
 
 ---
 
-## 6. Questions fréquentes de Soutenance (FAQ Jury)
+## 6. Observabilité et test de charge (Prometheus, Grafana, JMeter)
+
+Cette stack permet de vérifier l'état des services et d'observer leur activité pendant un test. Elle ne constitue pas, à elle seule, une mesure de capacité en production.
+
+### 6.1 Collecte des métriques avec Prometheus
+
+Prometheus est configuré dans `infra/prometheus/prometheus.yml` avec une collecte toutes les **15 secondes**. Il interroge les quatre cibles sur le réseau Docker Compose :
+
+| Cible | Endpoint de métriques |
+|---|---|
+| `farm-harvest-service:8081` | `/actuator/prometheus` |
+| `data-feature-service:8082` | `/actuator/prometheus` |
+| `forecast-planning-service:8083` | `/actuator/prometheus` |
+| `yield-ml-worker:8090` | `/metrics` |
+
+Les services Spring Boot exposent Actuator et Micrometer Prometheus. L'endpoint `/metrics` du worker FastAPI est fourni par `prometheus-fastapi-instrumentator`. Il ne faut pas confondre cet endpoint technique de métriques avec `GET /ml/metrics`, qui renvoie les résultats du modèle entraîné et nécessite un JWT.
+
+Lancer ou reconstruire la stack depuis PowerShell, à la racine du dépôt :
+
+```powershell
+docker compose up -d --build
+docker compose ps
+```
+
+Vérifier ensuite les états de scrape réellement observés :
+
+```powershell
+$targets = (Invoke-RestMethod 'http://localhost:9090/api/v1/targets?state=active').data.activeTargets
+$targets | Select-Object @{Name='job'; Expression={$_.labels.job}}, health, lastError
+```
+
+Les quatre lignes doivent être `up` et `lastError` doit être vide. Si une cible est `down`, consulter les journaux du service correspondant (`docker compose logs --tail=100 <service>`) et vérifier que le service a fini de démarrer. Les noms DNS internes comme `farm-harvest-service` ne sont résolus que depuis le réseau Docker ; depuis Windows, utiliser les ports publiés.
+
+Prometheus est disponible sur `http://localhost:9090`. Les endpoints de métriques applicatifs peuvent aussi être vérifiés depuis l'hôte :
+
+```powershell
+Invoke-WebRequest 'http://localhost:18081/actuator/prometheus'
+Invoke-WebRequest 'http://localhost:8082/actuator/prometheus'
+Invoke-WebRequest 'http://localhost:8083/actuator/prometheus'
+Invoke-WebRequest 'http://localhost:8090/metrics'
+```
+
+### 6.2 Visualisation dans Grafana
+
+Grafana est publié sur `http://localhost:3001`. La datasource Prometheus et le tableau de bord **« OliveSmart - Vue d'ensemble »** sont provisionnés depuis `infra/grafana/provisioning/`; le tableau de bord est défini dans `infra/grafana/dashboards/olivesmart-overview.json`.
+
+Le tableau de bord présente cinq séries :
+
+1. **Requêtes par seconde** : débit HTTP agrégé par service.
+2. **Latence p95** : quantile 95 calculé à partir des histogrammes de durée HTTP.
+3. **Erreurs HTTP 4xx + 5xx par seconde**.
+4. **CPU process**.
+5. **Mémoire du processus / heap JVM**.
+
+La fenêtre initiale est de 15 minutes et le rafraîchissement de 15 secondes. Il faut générer du trafic, par exemple avec JMeter, pour alimenter les graphiques de requêtes et de latence ; une courbe vide au démarrage ne signifie pas nécessairement que le provisioning a échoué. Vérifier également que la datasource pointe vers `http://prometheus:9090` : c'est l'adresse interne utilisée par Grafana dans Docker, et non `localhost:9090`.
+
+### 6.3 Exécution du scénario JMeter
+
+Le plan `tests/load/olivesmart.jmx` est prévu pour **Apache JMeter 5.6.3** en mode non graphique. Pour chaque utilisateur virtuel et chaque boucle, il exécute dans l'ordre :
+
+1. `POST /api/auth/login` sur Farm/Harvest (`localhost:18081`) et vérifie le code `200` ainsi que la présence du token ;
+2. `GET /api/parcels` sur Farm/Harvest avec le token Bearer et vérifie `200` ;
+3. `GET /api/yield-forecasts` sur Forecast/Planning (`localhost:8083`) avec le token Bearer et vérifie `200`.
+
+Les valeurs par défaut du plan sont `baseUrl=http://localhost`, `port=18081`, `forecastPort=8083`, `threads=1` et `loops=1`. `username` et `password` sont à fournir au lancement ; aucune valeur de connexion n'est inscrite dans le fichier `.jmx`. Les ports sont séparés car les parcours sollicitent deux services différents.
+
+Enregistrer les paramètres dans un fichier local non versionné, par exemple `%TEMP%\olivesmart-jmeter.properties` :
+
+```properties
+baseUrl=http://localhost
+port=18081
+forecastPort=8083
+username=<compte_de_demo>
+password=<mot_de_passe>
+threads=1
+loops=1
+```
+
+Remplacer les deux valeurs de connexion par un compte de démonstration disponible dans la section 5. Ce fichier contient le mot de passe en clair : le garder hors du dépôt et le supprimer après le test. Installer JMeter 5.6.3 et Java au préalable, puis adapter le chemin de `jmeter.bat` à l'emplacement local de l'installation. Exemple de lancement depuis la racine du dépôt :
+
+```powershell
+$jmeter = Join-Path $env:TEMP 'apache-jmeter-5.6.3\bin\jmeter.bat'
+$properties = Join-Path $env:TEMP 'olivesmart-jmeter.properties'
+$results = Join-Path $env:TEMP 'olivesmart-jmeter.jtl'
+$report = Join-Path $env:TEMP 'olivesmart-jmeter-report'
+
+& $jmeter -n -t tests\load\olivesmart.jmx -q $properties -l $results -e -o $report
+```
+
+Le dossier de rapport HTML ne doit pas déjà exister. Examiner le code de sortie de JMeter, les assertions et le rapport HTML/JTL : relever le nombre d'échantillons, le taux d'erreur, le débit et la latence p95 **uniquement à partir de cette exécution réelle**. Si une assertion échoue, vérifier d'abord les identifiants, l'état sain des services, les ports et les autorisations du compte.
+
+Avec les valeurs par défaut, ce scénario est un contrôle fonctionnel léger, pas un test de capacité : un seul utilisateur, une seconde de montée en charge, une seule boucle, sans durée soutenue ni seuils de performance définis. Augmenter `threads` et `loops` seulement pour l'essai voulu, puis rapporter ces paramètres avec les résultats. Ne pas présenter un débit ou une latence mesurés comme une garantie de performance en production.
+
+## 7. Questions fréquentes de Soutenance (FAQ Jury)
 
 1. **Pourquoi avoir choisi une architecture à 3 services Java + 1 worker Python ?**
    > Les règles métier transactionnelles, la sécurité et le géospatial PostGIS s'intègrent naturellement avec Spring Boot / JPA / Hibernate Spatial, tandis que l'écosystème Data Science (XGBoost, scikit-learn, SHAP) est natif en Python (FastAPI). RabbitMQ assure le découplage asynchrone entre les deux mondes.

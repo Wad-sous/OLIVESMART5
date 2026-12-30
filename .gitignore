@@ -28,3 +28,12 @@ data/raw/*.csv
 .DS_Store
 Thumbs.db
 *.log
+
+# Test coverage
+coverage/
+frontend/coverage/
+
+# Python coverage
+.coverage
+coverage.xml
+htmlcov/

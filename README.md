@@ -1,378 +1,596 @@
-# OliveSmart [OLV-5]
+# OliveSmart — Integrated Olive Farm Management, Yield Forecasting and Harvest Planning
 
-OliveSmart est une application de gestion agricole oléicole composée d'une interface web, de trois services Java, d'un worker de machine learning et d'une infrastructure PostgreSQL/PostGIS + RabbitMQ.
+OliveSmart is a web-based agricultural platform designed to support olive farm management, yield forecasting and harvest planning. It combines geographical farm and parcel management, harvest declaration and validation, historical and climatic data processing, machine learning and scenario-based operational planning.
 
-Le projet couvre principalement :
+The platform is composed of a Next.js web application, three Spring Boot backend services, a Python-based machine learning worker, PostgreSQL/PostGIS and RabbitMQ. Docker Compose is used to deploy the application stack.
 
-- P1 : authentification, exploitations, parcelles PostGIS, récoltes et validation agronomique.
-- P2 : préparation des données, entraînement XGBoost, prévisions avec intervalle conforme à 90 % et explication SHAP.
-- P3 : scénarios de planification, ressources nécessaires et alertes sur les écarts entre prévision et rendement réel.
+## Table of Contents
 
-> Les prévisions produites sont des estimations à l'échelle nationale. Elles ne constituent pas une mesure du rendement propre à une parcelle.
+- [Project Overview](#project-overview)
+- [Main Features](#main-features)
+- [Software Architecture](#software-architecture)
+- [Technology Stack](#technology-stack)
+- [Repository Structure](#repository-structure)
+- [Prerequisites](#prerequisites)
+- [Installation and Execution](#installation-and-execution)
+- [Application Workflow](#application-workflow)
+- [Security and Configuration](#security-and-configuration)
+- [Testing](#testing)
+- [Application Screenshots](#Application-Screenshots)
+- [Continuous Integration with Jenkins](#continuous-integration-with-jenkins)
+- [Code Quality with SonarQube](#code-quality-with-sonarqube)
+- [Performance Testing with Apache JMeter](#performance-testing-with-apache-jmeter)
+- [Monitoring with Prometheus and Grafana](#monitoring-with-prometheus-and-grafana)
+- [Troubleshooting](#troubleshooting)
+- [Limitations](#limitations)
+- [License](#license)
 
-## Architecture
+---
 
-```text
-Navigateur
-   |
-   +--> Next.js  :3000
-             |
-             +--> farm-harvest-service :18081   (API, JWT RS256)
-             +--> data-feature-service :8082     (CSV, features, données externes)
-             +--> forecast-planning-service :8083 (prévisions P2, planification P3)
-             +--> yield-ml-worker :8090          (FastAPI, XGBoost)
+## Project Overview
 
-RabbitMQ :5672 / Management :15672
-PostgreSQL + PostGIS :5432
-```
+OliveSmart is organized around three main functional areas:
 
-### Composants
-
-| Composant | Rôle |
+| Module | Description |
 |---|---|
-| `frontend/` | Interface Next.js 15 / React 19 / Leaflet |
-| `services/farm-harvest-service/` | Authentification RS256, exploitations, parcelles, récoltes |
-| `services/data-feature-service/` | Import CSV, NASA POWER, FAOSTAT et génération de features |
-| `services/yield-ml-worker/` | Entraînement XGBoost, intervalle conforme et valeurs SHAP |
-| `services/forecast-planning-service/` | Prévisions, scénarios, planning et notifications |
-| `infra/postgres/` | Initialisation des bases PostgreSQL/PostGIS |
-| `keys/` | Clés privée/publique RSA utilisées par les JWT RS256 |
-| `data/raw/` | Jeux de données locaux |
+| P1 — Farm and Harvest Management | Authentication, farm and parcel management, geographical visualization, harvest declarations and agronomic validation. |
+| P2 — Yield Forecasting | Historical and climatic data preparation, XGBoost model training, national-level yield forecasting, prediction intervals and SHAP explanations. |
+| P3 — Harvest Planning | Prudent, Median and Optimistic scenarios, resource estimation and comparison between forecast and validated harvest information. |
 
-## Structure du dépôt
+**Forecasting scope:** The current machine learning model estimates olive yield at the national level. It does not provide individual parcel-level yield predictions. Geographical parcel management and national-level forecasting are distinct functionalities.
+
+## Main Features
+
+### P1 — Farm and Harvest Management
+
+- User authentication and role-based authorization.
+- Farm and geographical parcel management.
+- Spatial parcel representation using PostGIS polygons.
+- Harvest declaration and management.
+- Agronomist validation or rejection of harvest declarations.
+
+### P2 — Data Management and Yield Forecasting
+
+- Import of local agricultural datasets in CSV format.
+- Retrieval of historical agricultural production data from FAOSTAT.
+- Retrieval of climatic data from NASA POWER.
+- Feature preparation for machine learning.
+- XGBoost model training and forecasting.
+- Split Conformal Prediction intervals with a target coverage level of 90%.
+- SHAP-based explanations of model predictions.
+- Asynchronous forecast processing through RabbitMQ.
+
+### P3 — Harvest Planning
+
+- Generation of Prudent, Median and Optimistic planning scenarios.
+- Estimation of expected harvest volume.
+- Estimation of workforce and harvesting duration.
+- Comparison between forecast information and validated harvest data.
+- Notifications for significant deviations according to the implemented planning rules.
+
+---
+
+## Software Architecture
+
+OliveSmart follows a modular microservice architecture. The frontend communicates directly with the backend REST APIs. The three backend services maintain separate logical databases hosted on a shared PostgreSQL instance.
+
+The Python worker executes machine learning operations and communicates with the backend through RabbitMQ for asynchronous forecasting.
+
+### High-level architecture
+
+<img width="1372" height="717" alt="ArchitectureMicro drawio" src="https://github.com/user-attachments/assets/e6b179ee-7f55-4e68-af56-1ad6e519afe8" />
+
+
+The forecasting workflow uses HTTP communication to prepare the required feature set, then RabbitMQ to dispatch the prediction task. The frontend retrieves the result after the backend has processed the completion event.
+
+### Main Components
+
+| Component | Responsibility |
+|---|---|
+| `frontend/` | Next.js 15, React 19 and Leaflet web interface. |
+| `services/farm-harvest-service/` | Authentication, farms, parcels, harvest declarations and validation. |
+| `services/data-feature-service/` | CSV imports, external data retrieval, feature preparation and training datasets. |
+| `services/forecast-planning-service/` | Forecast orchestration, result persistence, notifications and harvest planning. |
+| `services/yield-ml-worker/` | Python-based model training, XGBoost forecasting, conformal intervals and SHAP explanations. |
+| `infra/postgres/` | PostgreSQL database initialization. |
+| `data/raw/` | Local agricultural datasets. |
+| `Jenkinsfile` | Declarative Jenkins pipeline for automated verification and integration checks. |
+| `tests/load/` | Apache JMeter load-test plan, when included in the selected repository version. |
+
+### Database Organization
+
+The application uses three logical databases hosted on a shared PostgreSQL instance:
+
+- `farm_harvest_db`
+- `data_feature_db`
+- `forecast_planning_db`
+
+PostGIS is enabled for geographical parcel data in the farm and harvest database. The machine learning worker does not access PostgreSQL directly; it retrieves training data through the data-feature service.
+
+### Asynchronous Forecasting
+
+The main forecasting process is:
+
+1. The frontend submits a forecast request.
+2. Forecast and Planning requests the required feature set from Data and Feature through HTTP.
+3. Forecast and Planning publishes a `forecast.requested` event to RabbitMQ.
+4. The Python worker consumes the event and executes the prediction.
+5. The worker publishes a `forecast.completed` event.
+6. Forecast and Planning consumes the event, stores the result and creates the corresponding notification.
+7. The frontend retrieves the forecast status and result through polling.
+
+---
+
+## Technology Stack
+
+| Area | Technologies |
+|---|---|
+| Frontend | Next.js 15, React 19, TypeScript, Leaflet |
+| Backend | Java 21, Spring Boot 3.4.3, Maven |
+| Machine Learning | Python 3.11, FastAPI, XGBoost, scikit-learn, SHAP |
+| Data Processing | pandas, NumPy |
+| Database | PostgreSQL 16, PostGIS 3.4 |
+| Messaging | RabbitMQ 3.13 |
+| Security | JWT, RS256, role-based authorization |
+| Containerization | Docker, Docker Compose |
+| Continuous Integration | Jenkins |
+| Code Quality | SonarQube |
+| Performance Testing | Apache JMeter |
+| Monitoring | Prometheus and Grafana |
+
+## Repository Structure
 
 ```text
 .
 ├── docker-compose.yml
+├── Jenkinsfile
 ├── .env.example
-├── PLAN_EXECUTION.md
-├── data/
-│   └── raw/
-│       └── dataset_10pays.csv
 ├── frontend/
-│   ├── src/app/                 # Pages Next.js
-│   ├── src/components/          # Composants UI et carte Leaflet
-│   ├── src/context/             # Contexte d'authentification
-│   └── src/lib/                 # Appels API et configuration
+├── services/
+│   ├── farm-harvest-service/
+│   ├── data-feature-service/
+│   ├── forecast-planning-service/
+│   └── yield-ml-worker/
 ├── infra/
 │   └── postgres/
 │       └── init-databases.sql
-├── keys/
-│   ├── private.pem
-│   └── public.pem
-└── services/
-    ├── farm-harvest-service/
-    ├── data-feature-service/
-    ├── forecast-planning-service/
-    └── yield-ml-worker/
+├── data/
+│   └── raw/
+├── tests/
+│   └── load/
+│       └── olivesmart.jmx
+└── README.md
 ```
 
-Chaque service Java suit une organisation Spring Boot séparée :
+The exact structure may contain additional configuration and test directories depending on the selected branch.
 
-```text
-src/main/java/ma/olivesmart/<service>/
-├── domain/       # Entités métier
-├── repository/   # Accès aux données
-├── service/      # Règles métier
-├── messaging/    # Configuration RabbitMQ et événements
-├── security/     # Vérification JWT RS256
-├── web/          # Contrôleurs REST
-└── <Application>.java
+---
+
+## Prerequisites
+
+For the Docker-based application deployment:
+
+- Docker Desktop or Docker Engine.
+- Docker Compose v2.
+- At least 4–6 GB of memory available to Docker.
+- Internet access to download images and retrieve external datasets when required.
+
+For development and CI execution:
+
+- Java JDK 21.
+- Maven 3.10.3 for the current Jenkins pipeline configuration.
+- Python 3.11.
+- Node.js and npm.
+- Git.
+- Apache JMeter for performance testing.
+- Jenkins and SonarQube for automated quality verification.
+
+The Jenkins pipeline uses Windows batch and PowerShell commands, so its current configuration requires a compatible Windows Jenkins agent.
+
+## Installation and Execution
+
+The following commands are intended for PowerShell from the project root on Windows.
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/Wad-sous/OLIVESMART5.git
+cd OLIVESMART5
 ```
 
-## Technologies
+Select the branch containing the version you want to execute.
 
-- Java 21 / Spring Boot 3.4.3 / Maven
-- PostgreSQL 16 / PostGIS 3.4
-- RabbitMQ 3.13
-- Python 3.11 / FastAPI / XGBoost / SHAP
-- Node.js 22 / Next.js 15 / React 19 / TypeScript / Leaflet
-- Docker Engine / Docker Compose
-
-## Prérequis
-
-- Docker Desktop avec Docker Compose v2
-- 4 à 6 Go de mémoire disponibles pour Docker
-- Optionnel pour un lancement sans Docker :
-  - JDK 21
-  - Maven 3.9+
-  - Python 3.11
-  - Node.js 22
-- Accès internet pour récupérer les images Docker et, selon les actions, les données NASA POWER/FAOSTAT
-
-Sur Windows, les commandes ci-dessous doivent être exécutées depuis PowerShell dans le dossier racine du projet.
-
-## Lancement avec Docker Compose
-
-### 1. Copier la configuration
+### 2. Configure environment variables
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-L'étape est facultative : les valeurs par défaut du `docker-compose.yml` sont suffisantes pour un environnement local.
+Review the `.env` file and configure the local database and RabbitMQ credentials.
 
-### 2. Vérifier les clés RSA
+Do not commit `.env` or other files containing secrets.
 
-Le dossier `keys/` doit contenir `private.pem` et `public.pem`. Si elles doivent être régénérées :
+### 3. Prepare RSA keys
+
+The application requires an RSA key pair for JWT signing and verification.
+
+Generate the keys locally if they are not already provisioned:
 
 ```powershell
+New-Item -ItemType Directory -Force keys
+
 openssl genrsa -out keys/private.pem 2048
 openssl rsa -in keys/private.pem -pubout -out keys/public.pem
 ```
 
-La clé privée ne doit être montée que dans `farm-harvest-service`. Ne jamais la publier dans Git.
+The private key must remain local and must never be committed to the public repository.
 
-### 3. Construire et démarrer toute la stack
+### 4. Build and start the application
 
 ```powershell
 docker compose up -d --build
 ```
 
-Vérifier l'état des conteneurs :
+Check container status:
 
 ```powershell
 docker compose ps
 ```
 
-Tous les services applicatifs doivent être `Up (healthy)`. Le premier démarrage peut prendre plusieurs minutes.
+Inspect logs if a service does not become healthy:
 
-### 4. Accéder à l'application
+```powershell
+docker compose logs --tail=100
+```
 
-| Interface | URL |
+### 5. Access the application
+
+| Component | Local address |
 |---|---|
-| Application web | http://localhost:3000 |
-| Farm / Harvest API | http://localhost:18081 |
-| Data / Feature API | http://localhost:8082 |
-| Forecast / Planning API | http://localhost:8083 |
-| ML Worker | http://localhost:8090 |
+| Web application | http://localhost:3000 |
+| Farm and Harvest API | http://localhost:18081 |
+| Data and Feature API | http://localhost:8082 |
+| Forecast and Planning API | http://localhost:8083 |
+| Machine Learning Worker | http://localhost:8090 |
 | RabbitMQ Management | http://localhost:15672 |
 
-Pour RabbitMQ, utiliser les identifiants définis dans `.env` (`olivesmart` / `olivesmart_mq` par défaut).
+RabbitMQ credentials are configured through environment variables.
 
-### 5. Arrêter le projet
+### 6. Stop the application
 
 ```powershell
 docker compose down
 ```
 
-Pour supprimer aussi les bases, les modèles et les files persistées :
+To remove persistent local volumes as well:
 
 ```powershell
 docker compose down -v
 ```
 
-## Comptes de démonstration
+**Warning:** Removing volumes deletes persisted local database data, RabbitMQ data and saved ML models.
 
-Ces utilisateurs sont créés automatiquement au démarrage du service de récoltes :
+---
 
-| Utilisateur | Mot de passe | Rôle |
-|---|---|---|
-| `farmer1` | `farmer123` | AGRICULTEUR |
-| `agronomist1` | `agro123` | AGRONOME |
-| `ds1` | `ds123` | DATA_SCIENTIST |
-| `admin1` | `admin123` | ADMIN |
+## Application Workflow
 
-## Variables d'environnement importantes
+A representative P1 → P2 → P3 workflow is:
 
-Les valeurs locales par défaut sont disponibles dans `.env.example`.
+1. Authenticate using an authorized account.
+2. Create a farm and its geographical parcels.
+3. Submit a harvest declaration.
+4. Review and validate or reject the declaration using an agronomist account.
+5. Import the required historical dataset and retrieve external data.
+6. Prepare the training dataset and train the XGBoost model.
+7. Submit a national-level forecast request.
+8. Retrieve the forecast result, prediction interval and SHAP explanations.
+9. Generate Prudent, Median and Optimistic planning scenarios.
+10. Compare forecast information with validated harvest data and review the resulting notifications.
 
-| Variable | Usage |
+---
+
+## Security and Configuration
+
+OliveSmart uses JWT authentication with RS256 signing and role-based authorization.
+
+Important security considerations:
+
+- The farm and harvest service signs JWTs using the private RSA key.
+- Other services verify tokens using the public RSA key.
+- The machine learning worker retrieves training data through the data-feature service.
+- Credentials and private keys must be supplied through local configuration or a secure secret-management mechanism.
+- Production deployments must replace development credentials and default configuration values.
+- Demonstration accounts, if enabled, must be restricted to local development and must not use production credentials.
+
+Important environment variables include:
+
+| Variable | Purpose |
 |---|---|
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Connexion PostgreSQL |
-| `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | Connexion RabbitMQ |
-| `NASA_POWER_API_URL` | API climatique NASA POWER |
-| `FAOSTAT_API_URL` | API des rendements FAOSTAT |
-| `DATA_FEATURE_URL` | URL du dataset utilisée par le worker ML |
-| `PLANNING_KG_PER_WORKER_DAY` | Capacité journalière de travail P3 |
-| `PLANNING_KG_PER_WORKER_HOUR` | Capacité horaire de travail P3 |
+| `POSTGRES_USER` | PostgreSQL username |
+| `POSTGRES_PASSWORD` | PostgreSQL password |
+| `RABBITMQ_DEFAULT_USER` | RabbitMQ username |
+| `RABBITMQ_DEFAULT_PASS` | RabbitMQ password |
+| `NASA_POWER_API_URL` | NASA POWER endpoint |
+| `FAOSTAT_API_URL` | FAOSTAT endpoint |
+| `DATA_FEATURE_URL` | Training dataset endpoint |
+| `PLANNING_KG_PER_WORKER_DAY` | Planning capacity per worker per day |
+| `PLANNING_KG_PER_WORKER_HOUR` | Planning capacity per worker per hour |
 
-## Endpoints principaux
+Refer to `.env.example` for the configuration variables used by the current deployment.
 
-### Farm / Harvest
+---
 
-- `POST /api/auth/login`
-- `POST /api/auth/register`
-- `GET|POST /api/farms`
-- `GET|POST /api/parcels`
-- `GET|POST /api/harvests`
-- `GET /actuator/health`
-- `GET /actuator/prometheus`
+## Application Screenshots
 
-### Data / Feature
+This section presents the main user interfaces of OliveSmart, illustrating the application's core workflows, from farm and parcel management to yield forecasting and harvest planning.
 
-- `POST /api/data/import-csv`
-- `POST /api/data/sync/nasa-power`
-- `POST /api/data/sync/faostat`
-- `GET /api/data/jobs`
-- `GET /api/data/training-dataset`
-- `POST|GET /api/feature-sets`
-- `GET /actuator/health`
-- `GET /actuator/prometheus`
+### P1 – Farm and Harvest Management
 
-### ML Worker
+**Parcel Creation and Management**
 
-- `GET /health`
-- `GET /metrics`
-- `POST /ml/train`
-- `GET /ml/metrics`
+Users can register agricultural parcels, associate them with farms and manage their geographical information.
 
-### Forecast / Planning
+<img width="1256" height="923" alt="image" src="https://github.com/user-attachments/assets/5e1a43c9-916c-47b3-a364-8c650bde6507" />
 
-- `POST|GET /api/yield-forecasts`
-- `POST /api/plans/generate`
-- `GET /api/plans/{campaignYear}`
-- `GET /api/notifications`
-- `GET /actuator/health`
-- `GET /actuator/prometheus`
 
-## Observabilité et test de charge
+**Harvest Declaration and Validation**
 
-Prometheus collecte les métriques des trois services Spring Boot sur `/actuator/prometheus` et du worker sur `/metrics`. Grafana est publié sur `http://localhost:3001`, Prometheus sur `http://localhost:9090`. Le tableau de bord « OliveSmart - Vue d'ensemble » est provisionné automatiquement.
+Farmers can submit harvest declarations, while agronomists can review, validate or reject submitted information.
 
-Le plan `tests/load/olivesmart.jmx` utilise les paramètres JMeter `baseUrl`, `port` (18081 par défaut), `username`, `password`, `threads` et `loops`. Fournir les identifiants depuis un fichier de propriétés local non versionné ou par paramètres au lancement ; ne pas les inscrire dans le plan ni dans Git.
+<img width="1290" height="754" alt="image" src="https://github.com/user-attachments/assets/e364bf87-dd55-4e91-86c5-0aceb8fb196e" />
 
-## Cycle P1 → P2 → P3
+### P2 – Data Processing and Yield Forecasting
 
-1. Se connecter avec un compte autorisé.
-2. Créer une exploitation et une parcelle avec sa géométrie.
-3. Déclarer une récolte P1.
-4. Faire valider la récolte par un `AGRONOME`.
-5. Importer le CSV et synchroniser les données externes via l'écran Data.
-6. Entraîner le modèle XGBoost en tant que `DATA_SCIENTIST` ou `ADMIN`.
-7. Créer une prévision P2 pour une parcelle et une année de campagne.
-8. Consulter le rendement estimé, l'intervalle à 90 % et les valeurs SHAP.
-9. Générer les scénarios P3 prudent, médian et optimiste.
-10. Comparer une récolte réelle à une prévision ; un écart supérieur à 15 % génère une notification.
+**Model Training**
 
-## Lancement des tests
+The platform provides a model-training workflow using prepared agricultural and climatic datasets. The training process uses historical olive production data and climate features to build the forecasting model.
 
-Depuis PowerShell, à la racine du dépôt :
+<img width="1252" height="922" alt="image" src="https://github.com/user-attachments/assets/005bf24f-c536-482d-8bd6-cd4e40001944" />
 
-### Tests des services Java
+**National-Level Yield Forecasting**
+
+OliveSmart generates national-level olive yield forecasts using the trained machine learning model. Results include predicted yield, uncertainty intervals and SHAP-based explanations to help users understand the factors influencing predictions.
+
+<img width="1271" height="912" alt="image" src="https://github.com/user-attachments/assets/d1714a2a-991d-414d-97a1-814c51a46be8" />
+
+### P3 – Harvest Planning
+
+**Harvest Planning and Scenarios**
+
+Based on the forecasting results, users can explore Prudent, Median and Optimistic scenarios to support harvest planning, including expected production volume, workforce requirements and estimated harvesting duration.
+
+<img width="1266" height="758" alt="image" src="https://github.com/user-attachments/assets/d5ec5e3b-a617-4ff6-b753-df740b8542be" />
+
+
+
+## Testing
+
+### Backend Unit and Integration Tests
+
+Each Spring Boot service has its own Maven test suite.
 
 ```powershell
-Push-Location services/farm-harvest-service
-mvn test
-Pop-Location
+mvn -B -ntp -f services/farm-harvest-service/pom.xml clean verify
 
-Push-Location services/data-feature-service
-mvn test
-Pop-Location
+mvn -B -ntp -f services/data-feature-service/pom.xml clean verify
 
-Push-Location services/forecast-planning-service
-mvn test
-Pop-Location
+mvn -B -ntp -f services/forecast-planning-service/pom.xml clean verify
 ```
 
-### Tests du worker ML
-
-```powershell
-Push-Location services/yield-ml-worker
-pytest -v
-Pop-Location
-```
-
-### Tests et build du frontend
-
-```powershell
-Push-Location frontend
-npm install
-npm test
-npm run build
-Pop-Location
-```
-
-## Développement local sans Docker Compose
-
-Infrastructure minimale :
-
-```powershell
-docker compose up -d postgres rabbitmq
-```
-
-Créer les bases est géré automatiquement par `infra/postgres/init-databases.sql`.
-
-Puis démarrer chaque service dans un terminal séparé :
-
-```powershell
-mvn spring-boot:run
-```
-
-exécuté depuis chacun des trois dossiers `services/*-service`.
-
-Pour le worker :
+### Machine Learning Worker Tests
 
 ```powershell
 cd services/yield-ml-worker
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8090 --reload
+
+python -m pytest -v tests
 ```
 
-Pour le frontend :
+### Frontend Tests and Production Build
 
 ```powershell
 cd frontend
-npm install
-npm run dev
-```
 
-L'interface sera disponible sur http://localhost:3000.
-
-## Dépannage
-
-### Un conteneur reste en état `unhealthy`
-
-```powershell
-docker compose ps
-docker compose logs --tail=100 <nom-du-service>
-```
-
-Exemples :
-
-```powershell
-docker compose logs --tail=100 farm-harvest-service
-docker compose logs --tail=100 postgres
-docker compose logs --tail=100 rabbitmq
-```
-
-### Recréer complètement les données locales
-
-```powershell
-docker compose down -v
-docker compose up -d --build
-```
-
-Cette commande supprime les données PostgreSQL, les files RabbitMQ et les modèles ML persistés.
-
-### Problème de compilation Next.js
-
-```powershell
-cd frontend
-Remove-Item -Recurse -Force node_modules,.next -ErrorAction SilentlyContinue
-npm install
+npm ci
+npm test
 npm run build
 ```
 
-### Vérifier PostGIS
+These commands provide local verification of the individual application components. The Jenkins pipeline automates the corresponding build and test activities.
+
+---
+
+## Continuous Integration with Jenkins
+
+OliveSmart includes a declarative Jenkins pipeline defined in the root-level `Jenkinsfile`.
+
+The pipeline automates environment verification, component builds, automated tests, coverage generation, code analysis and Docker-based integration checks.
+
+### Pipeline Organization
+
+The current pipeline follows a combination of sequential and parallel execution:
+
+| Stage | Execution | Purpose |
+|---|---|---|
+| Checkout | Sequential | Retrieves the selected repository revision. |
+| Verify Build Environment | Sequential | Checks Java, Maven, Python, Node.js, npm and Docker availability. |
+| Build and Test All Components | Parallel | Builds and tests the three Java services, ML worker and frontend. |
+| SonarQube Analysis | Parallel | Runs code analysis for the five application components. |
+| Verify Quality Gates | Sequential | Checks the completion and Quality Gate status of all five SonarQube analyses. |
+| Docker Compose Validation and Image Build | Sequential | Validates the Compose configuration and builds application images. |
+| Docker Integration and Smoke Tests | Conditional | Starts the application stack and checks service health and HTTP availability. |
+| Reporting and Cleanup | Always | Publishes test results, archives coverage reports and cleans up integration-test resources. |
+
+### Automated Verification
+
+The pipeline performs:
+
+- Maven verification and JaCoCo coverage for the Java services.
+- Pytest execution and coverage reporting for the Python worker.
+- Frontend tests with Vitest and a production Next.js build.
+- SonarQube analysis for all five application components.
+- SonarQube Quality Gate verification.
+- Docker Compose configuration validation and image building.
+- Optional application startup and HTTP smoke tests.
+
+Jenkins publishes JUnit-compatible test reports and archives the generated coverage reports.
+
+### Jenkins Configuration
+
+The current pipeline expects the following Jenkins configuration:
+
+- A compatible Windows build agent.
+- Java 21 and Maven 3.10.3.
+- Python 3.11.
+- Node.js and npm.
+- Docker Engine and Docker Compose.
+- A SonarQube server configuration named `SonarQube-Server`.
+- A Jenkins secret-text credential named `sonarqube-token`.
+
+The SonarQube server URL used in the current pipeline is configured as `http://localhost:9000`. Adapt it to the actual Jenkins execution environment when necessary.
+
+The Docker integration stage can be controlled through the `RUN_DOCKER_INTEGRATION` pipeline parameter.
+
+---
+
+## Code Quality with SonarQube
+
+SonarQube is used to analyze the application components independently.
+
+The current Jenkins pipeline defines five analysis projects:
+
+- `olivesmart-farm-harvest`
+- `olivesmart-data-feature`
+- `olivesmart-forecast-planning`
+- `olivesmart-yield-ml-worker`
+- `olivesmart-frontend`
+
+The analysis uses the corresponding source code, test reports and coverage reports where available.
+
+The pipeline subsequently checks the status of each Quality Gate. A failed analysis or a non-passing Quality Gate causes the verification stage to fail.
+
+---
+
+## Performance Testing with Apache JMeter
+
+Apache JMeter is used to evaluate the response behavior of selected OliveSmart API operations under simulated concurrent requests.
+
+The JMeter test plan is maintained separately from the Jenkins pipeline.
+
+The documented test scenarios cover an authenticated API journey:
+
+1. User authentication.
+2. Retrieval of parcel information.
+3. Retrieval of forecast information.
+
+The test plan uses configurable parameters for the target host, port, user credentials, number of threads and loop count.
+
+Typical configuration parameters include:
+
+| Parameter | Purpose |
+|---|---|
+| `baseUrl` | Target application host |
+| `port` | API port, 18081 by default |
+| `username` | Test account username |
+| `password` | Test account password |
+| `threads` | Number of simulated concurrent users |
+| `loops` | Number of iterations per thread |
+
+Use dedicated test accounts and keep credentials outside the version-controlled JMeter plan.
+
+The test results should be interpreted using metrics such as response time, throughput, error rate and the number of completed requests. The current scenarios represent API-level performance tests, not a complete end-to-end test of every business workflow.
+
+---
+
+## Monitoring with Prometheus and Grafana
+
+The monitoring setup is intended to collect and visualize application metrics.
+
+### Prometheus
+
+Prometheus collects metrics exposed by the application services.
+
+<img width="1600" height="714" alt="prometheus" src="https://github.com/user-attachments/assets/7d93f85c-4002-498c-84a5-dd60d7276350" />
+
+The documented metrics endpoints are:
+
+| Component | Metrics endpoint |
+|---|---|
+| Farm and Harvest | `/actuator/prometheus` |
+| Data and Feature | `/actuator/prometheus` |
+| Forecast and Planning | `/actuator/prometheus` |
+| Machine Learning Worker | `/metrics` |
+
+Prometheus can be used to inspect the availability of configured scrape targets and retrieve application metrics.
+
+### Grafana
+
+Grafana provides dashboards for visualizing the collected metrics.
+
+<img width="1600" height="716" alt="grafana" src="https://github.com/user-attachments/assets/c620afb1-6715-41ea-a033-e0d71028611b" />
+
+The documented local access addresses are:
+
+- Prometheus: http://localhost:9090
+- Grafana: http://localhost:3001
+
+The monitoring configuration and dashboard provisioning should be started using the monitoring deployment files provided in the repository version being used.
+
+The main application `docker-compose.yml` should not be assumed to start Prometheus and Grafana unless those services are explicitly included in that Compose configuration.
+
+---
+
+## Troubleshooting
+
+### Check container status
+
+```powershell
+docker compose ps
+```
+
+### Inspect a service's logs
+
+```powershell
+docker compose logs --tail=100 farm-harvest-service
+docker compose logs --tail=100 data-feature-service
+docker compose logs --tail=100 forecast-planning-service
+docker compose logs --tail=100 yield-ml-worker
+docker compose logs --tail=100 frontend
+```
+
+### Verify PostGIS
 
 ```powershell
 docker compose exec postgres psql -U olivesmart -d farm_harvest_db -c "SELECT PostGIS_Version();"
 ```
 
-### Vérifier RabbitMQ
+### Verify RabbitMQ
 
 ```powershell
 docker compose exec rabbitmq rabbitmqctl status
 ```
 
-## Points importants
+### Rebuild the application
 
-- Ne modifiez pas le fichier CSV brut `data/raw/dataset_10pays.csv`.
-- Les features temporelles doivent rester strictement antérieures à la date de prévision.
-- Le worker ML n'accède pas directement à PostgreSQL : il récupère le dataset via `data-feature-service`.
-- Les services vérifient les JWT localement avec `public.pem`.
-- Seul `farm-harvest-service` utilise `private.pem` pour signer les tokens.
-- Les alertes sont persistées en base et affichées dans l'interface ; aucun envoi SMTP n'est prévu.
+```powershell
+docker compose down
+docker compose up -d --build
+```
+
+Use `docker compose down -v` only when you intentionally want to delete persistent local data.
+
+---
+
+## Limitations
+
+- The current machine learning model provides national-level yield estimates rather than parcel-level predictions.
+- Forecast quality depends on the availability, consistency and historical coverage of the production and climatic datasets.
+- The JMeter scenarios cover selected authenticated API operations and should not be interpreted as complete business-process performance testing.
+- Monitoring and performance-test results depend on the configuration and execution environment used.
+
+## License
+
+OliveSmart is distributed under the Apache License 2.0.
+
+See the `LICENSE` file for the complete licence terms.
+
+Copyright 2026 OliveSmart contributors.

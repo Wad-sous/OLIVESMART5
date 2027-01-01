@@ -50,6 +50,10 @@ def test_health_is_public(tmp_path):
         assert r.status_code == 200
         assert r.json()["status"] == "ok"
 
+        metrics = client.get("/metrics")
+        assert metrics.status_code == 200
+        assert "http_requests_total" in metrics.text
+
 
 def test_metrics_requires_jwt(tmp_path):
     priv_pem, pub_pem = _generate_rsa_pair()

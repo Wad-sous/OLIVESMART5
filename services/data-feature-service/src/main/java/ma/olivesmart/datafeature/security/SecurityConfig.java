@@ -37,7 +37,7 @@ public class SecurityConfig {
                                 "ACCES_REFUSE", "Droits insuffisants pour cette operation", req.getRequestURI()))
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/data/import-csv", "/api/data/sync/**").hasAnyRole("DATA_SCIENTIST", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/data/training-dataset").hasAnyRole("DATA_SCIENTIST", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/feature-sets").hasAnyRole("AGRICULTEUR", "AGRONOME", "DATA_SCIENTIST", "ADMIN")

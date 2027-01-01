@@ -41,7 +41,7 @@ public class SecurityConfig {
                                 "ACCES_REFUSE", "Droits insuffisants pour cette operation", req.getRequestURI()))
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/farms", "/api/parcels").hasAnyRole("AGRONOME", "ADMIN")

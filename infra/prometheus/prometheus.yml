@@ -1,0 +1,29 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway:8080"]
+
+  - job_name: farm-harvest-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["farm-harvest-service:8081"]
+
+  - job_name: data-feature-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["data-feature-service:8082"]
+
+  - job_name: forecast-planning-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["forecast-planning-service:8083"]
+
+  - job_name: yield-ml-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["yield-ml-worker:8090"]

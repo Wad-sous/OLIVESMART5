@@ -78,7 +78,8 @@ The Python worker executes machine learning operations and communicates with the
 
 ### High-level architecture
 
-<img width="1372" height="717" alt="ArchitectureMicro drawio" src="https://github.com/user-attachments/assets/e6b179ee-7f55-4e68-af56-1ad6e519afe8" />
+<img width="1344" height="756" alt="olivesmart_architecture" src="https://github.com/user-attachments/assets/70e6cfbc-2f8c-4a6f-a7ac-7c1a6781ccac" />
+
 
 
 The forecasting workflow uses HTTP communication to prepare the required feature set, then RabbitMQ to dispatch the prediction task. The frontend retrieves the result after the backend has processed the completion event.

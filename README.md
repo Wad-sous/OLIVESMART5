@@ -78,7 +78,8 @@ The Python worker executes machine learning operations and communicates with the
 
 ### High-level architecture
 
-<img width="1344" height="756" alt="olivesmart_architecture" src="https://github.com/user-attachments/assets/70e6cfbc-2f8c-4a6f-a7ac-7c1a6781ccac" />
+<img width="1344" height="649" alt="olivesmart_architecture" src="https://github.com/user-attachments/assets/1eb3c038-8d5e-41ef-8dd8-91b648a67a1d" />
+
 
 
 

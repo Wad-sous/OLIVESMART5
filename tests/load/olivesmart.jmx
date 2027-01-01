@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+ <?xml version="1.0" encoding="UTF-8"?>
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
   <hashTree>
     <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="OliveSmart API load test" enabled="true">
@@ -15,22 +15,22 @@
           </elementProp>
           <elementProp name="protocol" elementType="Argument">
             <stringProp name="Argument.name">protocol</stringProp>
-            <stringProp name="Argument.value">${__groovy(new java.net.URI(props.get('baseUrl') ?: 'http://localhost').getScheme())}</stringProp>
+            <stringProp name="Argument.value">${__groovy(new java.net.URI(vars.get('baseUrl')).getScheme())}</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="host" elementType="Argument">
             <stringProp name="Argument.name">host</stringProp>
-            <stringProp name="Argument.value">${__groovy(new java.net.URI(props.get('baseUrl') ?: 'http://localhost').getHost())}</stringProp>
+            <stringProp name="Argument.value">${__groovy(new java.net.URI(vars.get('baseUrl')).getHost())}</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="port" elementType="Argument">
             <stringProp name="Argument.name">port</stringProp>
-            <stringProp name="Argument.value">${__P(port,18081)}</stringProp>
+            <stringProp name="Argument.value">${__P(port,8080)}</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="forecastPort" elementType="Argument">
             <stringProp name="Argument.name">forecastPort</stringProp>
-            <stringProp name="Argument.value">${__P(forecastPort,8083)}</stringProp>
+            <stringProp name="Argument.value">${__P(forecastPort,${__P(port,8080)})}</stringProp>
             <stringProp name="Argument.metadata">=</stringProp>
           </elementProp>
           <elementProp name="username" elementType="Argument">

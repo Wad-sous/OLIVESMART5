@@ -55,11 +55,11 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-olivesmart_mq}
       JWT_PRIVATE_KEY_PATH: /run/keys/private.pem
       JWT_PUBLIC_KEY_PATH: /run/keys/public.pem
-    ports:
-      - "18081:8081"
-    volumes:
-      - ./keys/private.pem:/run/keys/private.pem:ro
-      - ./keys/public.pem:/run/keys/public.pem:ro
+    configs:
+      - source: jwt_private_key
+        target: /run/keys/private.pem
+      - source: jwt_public_key
+        target: /run/keys/public.pem
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,11 +92,11 @@ services:
       NASA_POWER_API_URL: ${NASA_POWER_API_URL:-https://power.larc.nasa.gov/api/temporal/monthly/point}
       FAOSTAT_API_URL: ${FAOSTAT_API_URL:-https://fenixservices.fao.org/faostat/api/v1/en/data/QCL}
       FARM_HARVEST_URL: http://farm-harvest-service:8081
-    ports:
-      - "8082:8082"
     volumes:
-      - ./keys/public.pem:/run/keys/public.pem:ro
       - ./data/raw:/data/raw:ro
+    configs:
+      - source: jwt_public_key
+        target: /run/keys/public.pem
     depends_on:
       postgres:
         condition: service_healthy
@@ -129,11 +129,11 @@ services:
       ENABLE_CONSUMER: "true"
       TRAIN_END_YEAR: "2012"
       CAL_END_YEAR: "2017"
-    ports:
-      - "8090:8090"
     volumes:
-      - ./keys/public.pem:/run/keys/public.pem:ro
       - ml_models_data:/app/models
+    configs:
+      - source: jwt_public_key
+        target: /run/keys/public.pem
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -167,10 +167,9 @@ services:
       ML_WORKER_URL: http://yield-ml-worker:8090
       PLANNING_KG_PER_WORKER_DAY: ${PLANNING_KG_PER_WORKER_DAY:-800}
       PLANNING_KG_PER_WORKER_HOUR: ${PLANNING_KG_PER_WORKER_HOUR:-80}
-    ports:
-      - "8083:8083"
-    volumes:
-      - ./keys/public.pem:/run/keys/public.pem:ro
+    configs:
+      - source: jwt_public_key
+        target: /run/keys/public.pem
     depends_on:
       postgres:
         condition: service_healthy
@@ -189,13 +188,55 @@ services:
     networks:
       - olivesmart_net
 
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+    container_name: olivesmart-api-gateway
+    environment:
+      SERVER_PORT: 8080
+      FARM_HARVEST_URL: http://farm-harvest-service:8081
+      DATA_FEATURE_URL: http://data-feature-service:8082
+      FORECAST_PLANNING_URL: http://forecast-planning-service:8083
+      ML_WORKER_URL: http://yield-ml-worker:8090
+      JWT_ENABLED: ${JWT_ENABLED:-true}
+      JWT_PUBLIC_KEY_PATH: /run/keys/public.pem
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_DEFAULT_CAPACITY: ${RATE_LIMIT_DEFAULT_CAPACITY:-120}
+      RATE_LIMIT_DEFAULT_REFILL: ${RATE_LIMIT_DEFAULT_REFILL:-120}
+      RATE_LIMIT_ML_CAPACITY: ${RATE_LIMIT_ML_CAPACITY:-15}
+      RATE_LIMIT_ML_REFILL: ${RATE_LIMIT_ML_REFILL:-15}
+    ports:
+      - "${API_GATEWAY_PORT:-18080}:8080"
+    configs:
+      - source: jwt_public_key
+        target: /run/keys/public.pem
+    depends_on:
+      farm-harvest-service:
+        condition: service_healthy
+      data-feature-service:
+        condition: service_healthy
+      forecast-planning-service:
+        condition: service_healthy
+      yield-ml-worker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - olivesmart_net
+
   prometheus:
-    image: prom/prometheus:v3.1.0
+    build:
+      context: ./infra/prometheus
+    image: olivesmart-prometheus:local
     container_name: olivesmart-prometheus
     ports:
       - "9090:9090"
     volumes:
-      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -223,18 +264,21 @@ services:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_FARM_HARVEST_URL: http://localhost:18081
-        NEXT_PUBLIC_DATA_FEATURE_URL: http://localhost:8082
-        NEXT_PUBLIC_FORECAST_PLANNING_URL: http://localhost:8083
-        NEXT_PUBLIC_ML_WORKER_URL: http://localhost:8090
+        NEXT_PUBLIC_API_GATEWAY_URL: http://localhost:${API_GATEWAY_PORT:-18080}
     container_name: olivesmart-frontend
     ports:
       - "3000:3000"
     depends_on:
-      - farm-harvest-service
-      - data-feature-service
-      - forecast-planning-service
-      - yield-ml-worker
+      api-gateway:
+        condition: service_healthy
+      farm-harvest-service:
+        condition: service_healthy
+      data-feature-service:
+        condition: service_healthy
+      forecast-planning-service:
+        condition: service_healthy
+      yield-ml-worker:
+        condition: service_healthy
     networks:
       - olivesmart_net
 
@@ -248,3 +292,9 @@ volumes:
 networks:
   olivesmart_net:
     driver: bridge
+
+configs:
+  jwt_private_key:
+    environment: OLIVESMART_JWT_PRIVATE_KEY_PEM
+  jwt_public_key:
+    environment: OLIVESMART_JWT_PUBLIC_KEY_PEM
